@@ -1,0 +1,99 @@
+"""Validate the working tree against staged LFS pointers. Run from repository root."""
+import hashlib
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+from urllib.parse import quote, urlsplit
+
+from progress import build
+from versions import read_version, registry, require
+
+METHODS = {"官方原文", "文本提取", "OCR", "人工录入", "上游整理"}
+STATES = {"待校对", "机器校验", "人工校对", "复核完成", "待核验"}
+
+
+def books():
+    return [json.loads(p.read_text()) for p in sorted(Path("collections").glob("*/book.json"))]
+
+
+def document(path):
+    m, body = read_version(path)
+    require(m["获取方式"] in METHODS and m["校对状态"] in STATES, path)
+    url = urlsplit(m["来源"])
+    if m["日期依据"] in ("文件名日期", "上游标注日期"):
+        require(m["校对状态"] == "待核验" and m["获取方式"] != "官方原文", path)
+    if m["获取方式"] == "上游整理":
+        require(m["来源"] == m.get("上游链接") and url.hostname == "github.com"
+                and m.get("上游版本") and m.get("上游编号") and m.get("获取日期"), path)
+        require(m.get("官网链接") or m["校对状态"] == "待核验", path)
+    elif m["获取方式"] == "官方原文":
+        require(m.get("获取日期"), path)
+        require(url.scheme in ("https", "http") and url.hostname, path)
+    else:
+        require(m["来源"].startswith("rawdata/") and ".." not in Path(m["来源"]).parts
+                and Path(m["来源"]).is_file(), path)
+        require(re.search(r"<!-- (页码|定位)：.+ -->", body), path)
+    require(body.strip().splitlines()[:1] == ["# " + m["名称"]] and len(body.strip().splitlines()) > 1, path)
+    require(not re.search(r"^(<<<<<<< |>>>>>>> )", body, re.M), path)
+    if "待核" in body:
+        print("待核疑点", path)
+        require(m["校对状态"] != "复核完成", path)
+    numbers = re.findall(r"^### 第([一二三四五六七八九十百千万零〇0-9]+)条(?!之)", body, re.M)
+    if len(numbers) != len(set(numbers)):
+        print("编号重复，请核查", path)
+    return m
+
+
+def main():
+    docs = {}
+    for path in sorted(Path("corpus").rglob("*.md")):
+        if path.name == "README.md" or path == Path("corpus/INDEX.md"):
+            continue
+        docs[str(path)] = document(path)
+    count = registry(docs, "--index" in sys.argv)
+    index = ["# 馆藏目录", "", "按书号在转换看板认领。附件及重复副本仅供追溯。", ""]
+    seen, raws, linked = {}, set(), set()
+    for b in books():
+        key, raw = b["书号"], Path(b["原件"])
+        require(re.fullmatch("B[0-9]{3,}", key), key)
+        require(json.loads(Path(f"collections/{key}/book.json").read_text()) == b, key)
+        require(not raw.is_absolute() and raw == Path("rawdata") / b["来源路径"] and ".." not in raw.parts, key)
+        require(raw not in raws and not raw.is_symlink(), raw)
+        raws.add(raw)
+        digest = b["摘要"]
+        require(b["类型"] in ("待整理", "附件", "重复", "待检查") and b["授权说明"] and b["版次"], key)
+        require(b["重复书号"] == seen.get(digest), key)
+        seen.setdefault(digest, key)
+        pointer = subprocess.check_output(["git", "show", f":{raw}"])
+        require(re.fullmatch("[0-9a-f]{64}", digest), raw)
+        require(pointer.startswith(b"version https://git-lfs.github.com/spec/v1\n")
+                and f"oid sha256:{digest}".encode() in pointer.splitlines(), raw)
+        data = raw.read_bytes()
+        if data != pointer:
+            require(hashlib.sha256(data).hexdigest() == digest, raw)
+        for e in b["条目"]:
+            require(e["定位"] and e["名称"] and e["版本"], key)
+            if e["路径"] is None:
+                require(not e.get("版本编号"), f"{key} 未匹配条目不能引用版本编号")
+                continue
+            doc = docs[e["路径"]]
+            require(all(doc[k] == e[k] for k in ("名称", "文献编号", "版本", "版本编号")), key)
+            linked.add(e["路径"])
+        label = b["重复书号"] or ("书目" if b["类型"] == "待整理" else b["类型"])
+        index.append(f"- [{key} {b['书名']}](collections/{key}/book.json) · {raw.parent.name} · {label} · [原件]({quote(str(raw))})")
+    require(raws and raws == {p for p in Path("rawdata").rglob("*") if p.is_file()}, "原件与目录不符")
+    linked.update(p for p, m in docs.items() if m["获取方式"] == "上游整理")
+    linked.update(build(docs, "--index" in sys.argv))
+    require(set(docs) == linked, f"缺少书目映射 {set(docs)-linked}")
+    catalog = Path("CATALOG.md")
+    content = "\n".join(index) + "\n"
+    if "--index" in sys.argv:
+        catalog.write_text(content)
+    require(catalog.read_text() == content, "请运行 python3 scripts/check.py --index")
+    print(f"校验通过，{len(raws)} 份原件，{count} 部文献，{len(docs)} 份版本正文")
+
+
+if __name__ == "__main__":
+    main()
