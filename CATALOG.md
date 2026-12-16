@@ -159,3 +159,4 @@
 - [B155 法律_无时效性汇集](collections/B155/book.json) · 2026-12-14 · 书目 · [原件](rawdata/%E6%B3%95%E5%BE%8B%E6%96%87%E7%8C%AE%E6%B1%87%E9%9B%86/2026-12-14/%E6%B3%95%E5%BE%8B_%E6%97%A0%E6%97%B6%E6%95%88%E6%80%A7.zip)
 - [B156 地方法规_修改废止决定汇集](collections/B156/book.json) · 2026-12-14 · 书目 · [原件](rawdata/%E6%B3%95%E5%BE%8B%E6%96%87%E7%8C%AE%E6%B1%87%E9%9B%86/2026-12-14/%E5%9C%B0%E6%96%B9%E6%B3%95%E8%A7%84_%E4%BF%AE%E6%94%B9%E5%BA%9F%E6%AD%A2%E5%86%B3%E5%AE%9A.zip)
 - [B157 地方法规_按地区汇集](collections/B157/book.json) · 2026-12-14 · 书目 · [原件](rawdata/%E6%B3%95%E5%BE%8B%E6%96%87%E7%8C%AE%E6%B1%87%E9%9B%86/2026-12-14/%E5%9C%B0%E6%96%B9%E6%B3%95%E8%A7%84_%E6%8C%89%E5%9C%B0%E5%8C%BA.zip)
+- [B158 金融与税务行业规则资料汇编（2026-12-16）](collections/B158/book.json) · 2026-12-16 · 附件 · [原件](rawdata/%E9%87%91%E8%9E%8D%E7%A8%8E%E5%8A%A1%E8%A1%8C%E4%B8%9A%E8%A7%84%E5%88%99/2026-12-16/industry_rules_downloads.zip)
