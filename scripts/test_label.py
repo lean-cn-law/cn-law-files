@@ -18,7 +18,6 @@ class Decide(unittest.TestCase):
             "REGISTRY.md",
             "history/README.md",
             "history/馆藏版本.tsv",
-            "dist/article_index.jsonl",
         ]
         self.assertEqual(decide("补全 3 份官方原文（20261215 批）", files), ["官方原文"])
 
@@ -63,13 +62,13 @@ class Decide(unittest.TestCase):
         self.assertEqual(decide("更新收集计划", ["registry/法律/plan.json"]),
                          ["高影响基建", "需人工复核"])
 
-    def test_generated_dist_not_review_signal(self):
+    def test_legacy_dist_paths_need_review(self):
         self.assertEqual(decide("补全 3 份官方原文（20261215 批）",
                                 ["corpus/法律/××法/versions/2015-12-03.md",
                                  "dist/article_index.jsonl"]),
-                         ["官方原文"])
+                         ["官方原文", "需人工复核"])
         self.assertEqual(decide("重建条级索引", ["dist/summary.json"]),
-                         [])
+                         ["需人工复核"])
 
     def test_additive_with_existing(self):
         self.assertEqual(decide("纠错：更正机关", ["corpus/法律/××法/versions/2015-12-03.md",
